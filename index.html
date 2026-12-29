@@ -1,0 +1,381 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vanguard Watch - Character Creator</title><style>
+*{box-sizing:border-box}body{margin:0;background:#080c1c;color:#e8eeff;font-family:Segoe UI,system-ui,sans-serif}
+header{padding:12px 18px;display:flex;align-items:center;gap:14px;border-bottom:1px solid #ffffff18}
+header h1{margin:0;font-size:20px;letter-spacing:3px;color:#7fdcff}header span{opacity:.6;font-size:13px}
+.app{display:flex;flex-wrap:wrap;gap:16px;padding:16px;max-width:1150px;margin:auto}
+.left{flex:0 0 360px;max-width:100%}.right{flex:1 1 440px;min-width:300px}
+canvas{border-radius:14px;border:1px solid #ffffff22;width:100%;max-width:360px;height:auto;display:block}
+.tools{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+button{font:inherit;color:#fff;background:#1c2a55;border:1px solid #ffffff26;border-radius:9px;padding:8px 12px;cursor:pointer}
+button:hover{background:#27397a}button.on{outline:2px solid #7fdcff;background:#24407f}
+button:disabled{opacity:.35;cursor:not-allowed}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px}
+.tabs button{padding:7px 11px;font-size:14px}.tabs button.act{background:#7fdcff;color:#06101e;font-weight:700}
+.panel{display:none;background:#ffffff0a;border:1px solid #ffffff18;border-radius:14px;padding:14px;max-height:78vh;overflow:auto}
+.panel.act{display:block}
+h3{margin:14px 0 6px;font-size:14px;color:#7fdcff;text-transform:uppercase;letter-spacing:1px}h3:first-child{margin-top:0}
+.row{display:flex;flex-wrap:wrap;gap:6px}.note{font-size:13px;color:#aab6d8;margin:6px 0}
+.sw{width:36px;height:36px;border-radius:9px;padding:0;border:2px solid #ffffff30}.sw.on{outline:3px solid #fff}
+input[type=text]{width:100%;max-width:300px;padding:9px;border-radius:9px;border:1px solid #ffffff30;background:#10183a;color:#fff;font:inherit}
+.stat{display:flex;align-items:center;gap:8px;margin:4px 0}.stat b{width:80px}.stat span.v{width:26px;text-align:center;font-weight:700}
+.bar{height:10px;background:#ffffff18;border-radius:6px;overflow:hidden}.bar div{height:100%;background:linear-gradient(90deg,#4af,#7fdcff)}
+.go{background:#28a06a;font-size:18px;font-weight:700;padding:12px 22px}
+.sheet{font-size:14px;line-height:1.7}.sheet b{color:#7fdcff}
+#story{position:fixed;inset:0;background:#05081aee;display:none;align-items:center;justify-content:center;z-index:9}
+#story.show{display:flex}
+.sbox{max-width:760px;width:94%;display:flex;gap:18px;align-items:flex-end;flex-wrap:wrap;justify-content:center}
+.sbox canvas{width:220px}.stext{flex:1 1 320px;background:#0e1636;border:1px solid #ffffff2a;border-radius:14px;padding:18px;min-height:150px;font-size:19px;line-height:1.5}
+</style></head><body>
+<header><h1>VANGUARD WATCH</h1><span>Character creator - original game, all choices are free picks</span></header>
+<div class="app">
+ <div class="left"><canvas id="cv" width="360" height="520"></canvas>
+  <div class="tools"><button id="rand">Randomize</button><button id="png">Save PNG</button>
+   <select id="slot"><option value="1">Slot 1</option><option value="2">Slot 2</option><option value="3">Slot 3</option></select>
+   <button id="save">Save</button><button id="load">Load</button></div>
+  <div class="note" id="sum"></div></div>
+ <div class="right"><div class="tabs" id="tabs"></div>
+  <div class="panel" id="p-id"></div><div class="panel" id="p-look"></div><div class="panel" id="p-hair"></div>
+  <div class="panel" id="p-aether"></div><div class="panel" id="p-role"></div><div class="panel" id="p-load"></div><div class="panel" id="p-rev"></div></div>
+</div>
+<div id="story"><div class="sbox"><canvas id="scv" width="360" height="520"></canvas>
+ <div><div class="stext" id="stext"></div><div class="tools"><button id="snext" class="go">Continue</button><button id="sback">Back to creator</button></div></div></div></div>
+<script>
+const D={
+ points:12,maxStat:8,slots:8,sideMin:7,birthMax:12,
+ stats:[["Strike","Melee and bullet power."],["Guard","Shield durability and body toughness."],["Agility","Move speed and dodge window."],["Reach","Range and projectile speed."],["Tactics","Utility efficiency and squad support."]],
+ races:[
+  {n:"Human",d:"Adaptable and quick to recover. No Aether bonus.",ab:0,horns:false,rec:-10},
+  {n:"Riftborn",d:"Horned people from beyond the Gates. +2 Aether, but slower recovery.",ab:2,horns:true,rec:15}],
+ skins:["#ffe0bd","#eac086","#cd9660","#a56e41","#805434","#603e28","#462d1e","#302018"],
+ riftSkins:["#bec8d7","#7896c8","#966ebe","#c85a50","#5aa08c","#46465a","#dcc88c","#282837"],
+ eyes:["#3a2a20","#1a1a1a","#4a90e2","#3cb371","#c0392b","#f1c40f"],
+ hairStyles:["Bald","Low Fade","Waves","High-Top Fade","Afro","Curly Coils","Two-Strand Twists","Cornrows","Cornrows + Tails","Box Braids","Locs","Fro-Hawk","Top Bun"],
+ hairColors:["#0f0c0c","#2d1e16","#5f2d1e","#d7af50","#bebec8","#3c6edc","#c8323c","#f5f5f5","#8c46c8"],
+ beards:["Clean","Stubble","Goatee","Full Beard"],
+ hornStyles:["Ram Curl","Straight Pair","Swept Back","Crown","Single Horn","Branching","Short Nubs"],
+ hornColors:["#e6dcc3","#19191e","#be4628","#a0d2eb","#d7b446","#46966e"],
+ outfits:["#232d50","#1e1e1e","#962828","#286e46","#e6e6eb","#6e3c96"],
+ accents:["#50c8ff","#78ffc8","#ffaa3c","#ff5aa0","#be78ff","#fff05a"],
+ roles:[
+  {n:"Vanguard",r:"Close",b:"Strike",d:"Front-line blade fighter. +1 Strike."},
+  {n:"Gunner",r:"Mid",b:"Agility",d:"Mobile mid-range shooter. +1 Agility."},
+  {n:"Barrager",r:"Mid",b:"Aether",d:"Splits big energy cubes into barrages. Reserve-hungry. +1 Aether."},
+  {n:"Marksman",r:"Far",b:"Reach",d:"Long-range lance sniper. +1 Reach."},
+  {n:"Snare Layer",r:"Support",b:"Tactics",d:"Trap specialist who controls space. +1 Tactics."},
+  {n:"Coordinator",r:"Support",b:"Tactics",d:"Field controller who runs utility and squad support. +1 Tactics."}],
+ triggers:[
+  {n:"Edge Blade",t:"Melee",c:4,d:"Standard energy sword."},
+  {n:"Twin Edge",t:"Melee",c:5,d:"Paired short blades. Fast combos."},
+  {n:"Arc Bolt",t:"Bullet",c:3,d:"Quick single shot."},
+  {n:"Prism Barrage",t:"Bullet",c:7,d:"Cube that splits into many shots."},
+  {n:"Long Lance",t:"Sniper",c:6,d:"Piercing long-range beam."},
+  {n:"Aegis Plate",t:"Defense",c:4,d:"Deployable shield."},
+  {n:"Wall Panel",t:"Defense",c:5,d:"Large fixed barrier that blocks bullets."},
+  {n:"Tripmine",t:"Trap",c:5,d:"Proximity explosive."},
+  {n:"Snare Box",t:"Trap",c:6,d:"Places a trap that grabs enemies."},
+  {n:"Veil",t:"Optional",c:5,d:"Visual camouflage. Radar still sees you."},
+  {n:"Shroud",t:"Optional",c:4,d:"Hides you from radar. Not from eyes."},
+  {n:"Blink",t:"Optional",c:4,d:"Short-range teleport."},
+  {n:"Tether Wire",t:"Optional",c:3,d:"Stretching wires for traversal and snaring."},
+  {n:"Decoy Beacon",t:"Optional",c:3,d:"Fake signal that confuses enemy radar."},
+  {n:"Gale Step",t:"Optional",c:4,d:"Air-dash platforms."}],
+ sides:[
+  {n:"Pulse Sense",d:"Senses nearby enemies through walls."},
+  {n:"Overclock",d:"Short burst of speed when hurt."},
+  {n:"Phase Mend",d:"Slowly repairs your combat body."}],
+ factions:[
+  {n:"Hardliners",d:"Destroy every invader. No exceptions.",s:"You stand with the Hardliners, who believe an invader spared today becomes tomorrow's threat."},
+  {n:"Moderates",d:"Protect the city and keep the peace where possible.",s:"You side with the Moderates, who believe not every visitor from beyond the Gates is an enemy."},
+  {n:"Pathfinders",d:"Push beyond the Gates to learn the truth.",s:"You follow the Pathfinders, who want to cross the Gates and find where the invaders came from."}],
+ origins:[
+  {n:"Rift Survivor",d:"You grew up beside the first Gate breach.",s:"You were a child when the first Gate tore open over your street. You never forgot the sound it made."},
+  {n:"Academy Prodigy",d:"Top of your training class.",s:"You topped every exam at the Watch Academy, and everyone expects great things from you."},
+  {n:"Civilian Volunteer",d:"You signed up after a Gate hit your school.",s:"You were an ordinary student until a Gate opened near your school and you decided to help."},
+  {n:"Gate-Born",d:"Nobody knows where you came from.",s:"Your earliest memory is stepping out of a closing Gate. The Watch took you in, and they still watch you closely."}]
+};
+
+const W=360,H=520,HX=180,HY=172,HRX=62,HRY=74;
+function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function hex2rgb(h){const n=parseInt(h.slice(1),16);return[n>>16&255,n>>8&255,n&255]}
+function shade(h,a){const[r,g,b]=hex2rgb(h);const t=a<0?0:255,p=Math.abs(a);return'#'+[r,g,b].map(v=>Math.round(v+(t-v)*p).toString(16).padStart(2,'0')).join('')}
+function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+function ellP(c,x,y,rx,ry){c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2)}
+function topY(x){const d=Math.max(-1,Math.min(1,(x-HX)/HRX));return HY-HRY*Math.sqrt(1-d*d)}
+function bez(p0,p1,p2,n){const o=[];for(let i=0;i<=n;i++){const t=i/n,u=1-t;o.push([u*u*p0[0]+2*u*t*p1[0]+t*t*p2[0],u*u*p0[1]+2*u*t*p1[1]+t*t*p2[1]])}return o}
+function taper(c,pts,w0,w1,col){
+ const L=[],R=[];
+ for(let i=0;i<pts.length;i++){const p=pts[i],a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)];
+  let dx=b[0]-a[0],dy=b[1]-a[1];const l=Math.hypot(dx,dy)||1;dx/=l;dy/=l;
+  const w=(w0+(w1-w0)*i/(pts.length-1))/2;
+  L.push([p[0]-dy*w,p[1]+dx*w]);R.push([p[0]+dy*w,p[1]-dx*w]);}
+ c.beginPath();c.moveTo(L[0][0],L[0][1]);L.forEach(p=>c.lineTo(p[0],p[1]));
+ for(let i=R.length-1;i>=0;i--)c.lineTo(R[i][0],R[i][1]);c.closePath();
+ c.fillStyle=col;c.fill();c.strokeStyle=shade(col,-.45);c.lineWidth=1.5;c.stroke();
+ c.beginPath();pts.forEach((p,i)=>{const q=L[i],m=[(p[0]+q[0])/2,(p[1]+q[1])/2];if(i)c.lineTo(m[0],m[1]);else c.moveTo(m[0],m[1])});
+ c.strokeStyle=shade(col,.35);c.lineWidth=2;c.stroke();
+}
+function braid(c,x,y0,y1,w,col){const dk=shade(col,-.4),lt=shade(col,.2);
+ for(let y=y0,i=0;y<y1;y+=8,i++){const o=(i%2?1:-1)*w*.22;ellP(c,x+o,y,w*.5,6);c.fillStyle=i%2?col:lt;c.fill();c.strokeStyle=dk;c.lineWidth=1;c.stroke();}
+ ellP(c,x,y1,w*.3,5);c.fillStyle=dk;c.fill();}
+function loc(c,x,y0,y1,w,col,ph){c.strokeStyle=col;c.lineWidth=w;c.lineCap='round';c.beginPath();
+ for(let y=y0;y<=y1;y+=4){const xx=x+Math.sin(y*.05+ph)*3;if(y===y0)c.moveTo(xx,y);else c.lineTo(xx,y)}c.stroke();
+ c.strokeStyle=shade(col,-.4);c.lineWidth=1;
+ for(let y=y0+8;y<y1;y+=11){const xx=x+Math.sin(y*.05+ph)*3;c.beginPath();c.moveTo(xx-w/2,y);c.lineTo(xx+w/2,y+3);c.stroke()}}
+function capFill(c,yCut,e,col){c.save();c.beginPath();c.rect(0,0,W,yCut);c.clip();ellP(c,HX,HY,HRX+e,HRY+e);c.fillStyle=col;c.fill();c.restore()}
+function sideburns(c,col){c.globalAlpha=.55;c.fillStyle=col;rr(c,HX-HRX+1,124,9,50,4);c.fill();rr(c,HX+HRX-10,124,9,50,4);c.fill();c.globalAlpha=1}
+
+function hairBack(c,S,hc){
+ const st=S.hair;
+ if(st===4){ellP(c,HX,112,102,100);c.fillStyle=hc;c.fill();const r=rng(7);c.fillStyle=shade(hc,.18);c.globalAlpha=.25;
+  for(let i=0;i<70;i++){const a=r()*6.28,d=Math.sqrt(r())*92;ellP(c,HX+Math.cos(a)*d,112+Math.sin(a)*d*.95,5+r()*4,5+r()*4);c.fill()}c.globalAlpha=1}
+ if(st===9||st===10){ellP(c,HX,170,st===10?86:76,88);c.fillStyle=shade(hc,-.3);c.fill()}
+}
+function hairFront(c,S,hc,skin){
+ const st=S.hair,r=rng(11);
+ switch(st){
+ case 0:break;
+ case 1:capFill(c,124,3,hc);sideburns(c,hc);break;
+ case 2:capFill(c,124,3,hc);sideburns(c,hc);
+  c.save();c.beginPath();c.rect(0,0,W,124);c.clip();ellP(c,HX,HY,HRX+3,HRY+3);c.clip();
+  c.strokeStyle=shade(hc,.35);c.globalAlpha=.55;c.lineWidth=1.4;
+  for(let i=1;i<=9;i++){c.beginPath();c.ellipse(HX,104,i*9,i*6,0,0,Math.PI*2);c.stroke()}
+  c.restore();break;
+ case 3:capFill(c,124,3,hc);sideburns(c,hc);rr(c,134,44,92,92,20);c.fillStyle=hc;c.fill();
+  c.strokeStyle=shade(hc,.3);c.globalAlpha=.25;c.lineWidth=1;
+  for(let i=1;i<6;i++){c.beginPath();c.moveTo(134+i*15,50);c.lineTo(134+i*15,130);c.stroke()}c.globalAlpha=1;break;
+ case 4:capFill(c,130,8,hc);c.fillStyle=shade(hc,.18);c.globalAlpha=.25;
+  for(let i=0;i<30;i++){const x=HX-60+r()*120,y=70+r()*55;if(y<topY(x)+10||y<110){ellP(c,x,y,5,5);c.fill()}}c.globalAlpha=1;break;
+ case 5:capFill(c,128,6,hc);
+  for(const [rad,step] of [[62,.2],[48,.26],[34,.36],[20,.6]]){
+   for(let a=Math.PI*1.03;a<Math.PI*1.98;a+=step){const x=HX+Math.cos(a)*rad,y=124+Math.sin(a)*rad*1.05;
+    ellP(c,x,y,11,11);c.fillStyle=hc;c.fill();c.strokeStyle=shade(hc,.25);c.lineWidth=1.5;c.stroke()}}
+  break;
+ case 6:capFill(c,126,4,hc);
+  for(let i=0;i<9;i++){const x=HX+(i-4)*13.5,top=64+Math.abs(i-4)*9;
+   rr(c,x-6,top,12,126-top,6);c.fillStyle=hc;c.fill();c.strokeStyle=shade(hc,.3);c.lineWidth=1.2;
+   for(let y=top+6;y<122;y+=7){c.beginPath();c.moveTo(x-6,y);c.lineTo(x+6,y+4);c.stroke()}}
+  break;
+ case 7:case 8:{
+  c.save();c.beginPath();c.rect(0,0,W,126);c.clip();ellP(c,HX,HY,HRX+2,HRY+2);c.fillStyle=shade(skin,-.28);c.fill();
+  c.lineCap='round';
+  for(let k=-4;k<=4;k++){const xe=HX+k*7,ye=topY(xe)+3,xs=HX+k*12.5;
+   const pts=bez([xs,128],[HX+k*10,(128+ye)/2-4],[xe,ye],16);
+   c.beginPath();pts.forEach((p,i)=>{if(i)c.lineTo(p[0],p[1]);else c.moveTo(p[0],p[1])});
+   c.strokeStyle=hc;c.lineWidth=8;c.stroke();c.strokeStyle=shade(hc,.3);c.lineWidth=1.5;c.stroke()}
+  ellP(c,HX,HY,HRX+2,HRY+2);c.strokeStyle=hc;c.lineWidth=5;c.stroke();c.restore();break}
+ case 9:capFill(c,124,5,hc);c.save();c.beginPath();c.rect(0,0,W,124);c.clip();ellP(c,HX,HY,HRX+5,HRY+5);c.clip();
+  c.strokeStyle=shade(skin,-.3);c.lineWidth=1.4;
+  for(let k=-5;k<=5;k++){c.beginPath();c.moveTo(HX+k*11,124);c.quadraticCurveTo(HX+k*7,96,HX+k*3,50);c.stroke()}c.restore();break;
+ case 10:capFill(c,126,6,hc);
+  for(let i=0;i<9;i++){const x=HX-50+i*12.5;loc(c,x,topY(x)+8,128+20+r()*20,11,hc,i)}break;
+ case 11:capFill(c,124,3,hc);c.globalAlpha=.55;sideburns(c,hc);c.globalAlpha=1;
+  ellP(c,HX,70,30,52);c.fillStyle=hc;c.fill();
+  for(let i=0;i<14;i++){ellP(c,HX-18+r()*36,28+r()*86,6,6);c.fillStyle=shade(hc,.22);c.globalAlpha=.4;c.fill();c.globalAlpha=1}break;
+ case 12:capFill(c,124,3,hc);sideburns(c,hc);ellP(c,HX,62,26,24);c.fillStyle=hc;c.fill();
+  rr(c,160,78,40,8,3);c.fillStyle=shade(hc,-.45);c.fill();break;
+ }
+}
+function hairOver(c,S,hc){
+ const st=S.hair;
+ if(st===8){for(const s of[-1,1])for(let j=0;j<3;j++)braid(c,HX+s*(66+j*11),205,330+j*22,12,hc)}
+ if(st===9){for(const s of[-1,1])for(let i=0;i<6;i++)braid(c,HX+s*(66+i*9),150+i*8,290+i*22,11,hc)}
+ if(st===10){for(const s of[-1,1])for(let i=0;i<6;i++)loc(c,HX+s*(66+i*9),150+i*8,280+i*24,12,hc,i+s);
+  const r=rng(5);for(let i=0;i<7;i++){const x=HX-45+i*15;loc(c,x,topY(x)+22,150+r()*8,10,hc,i)}}
+}
+function drawHorns(c,S){
+ const col=D.hornColors[S.hornColor];
+ const once=(S.horn===3||S.horn===4);
+ for(const s of(once?[1]:[-1,1])){
+  const P=(dx,dy)=>[HX+s*dx,dy];
+  switch(S.horn){
+  case 0:{const pts=[];for(let i=0;i<=40;i++){const t=i/40,R=48*(1-.55*t),th=Math.PI+t*1.8*Math.PI;pts.push([HX+s*(90+R*Math.cos(th)),112+R*Math.sin(th)])}taper(c,pts,18,4,col);break}
+  case 1:taper(c,bez(P(40,112),P(62,70),P(80,18),24),16,3,col);break;
+  case 2:taper(c,bez(P(48,116),P(104,36),P(138,96),30),16,3,col);break;
+  case 3:for(let i=-2;i<=2;i++){const bx=HX+i*22,by=topY(bx)+8;taper(c,bez([bx,by],[bx+i*6,by-26],[bx+i*14,by-52+Math.abs(i)*10],14),12,2.5,col)}break;
+  case 4:taper(c,bez([HX,106],[HX+5,60],[HX+2,4],26),22,3,col);break;
+  case 5:{const m=bez(P(40,112),P(66,60),P(78,12),24);taper(c,m,16,3,col);
+   const a=m[11],b=m[18];
+   taper(c,bez(a,[a[0]+s*22,a[1]-6],[a[0]+s*42,a[1]-34],12),9,2,col);
+   taper(c,bez(b,[b[0]+s*18,b[1]-4],[b[0]+s*34,b[1]-28],12),8,2,col);break}
+  case 6:taper(c,bez(P(44,106),P(52,88),P(58,70),10),22,7,col);break;
+  }
+ }
+}
+function drawBeard(c,S,hc){
+ if(S.beard===0)return;
+ if(S.beard===1){c.save();ellP(c,HX,HY,HRX,HRY);c.clip();c.beginPath();c.rect(0,196,W,100);c.clip();
+  c.globalAlpha=.3;c.fillStyle=hc;c.fillRect(0,196,W,100);c.globalAlpha=.55;const r=rng(3);
+  for(let i=0;i<260;i++){c.fillRect(HX-62+r()*124,196+r()*50,1.6,1.6)}c.restore();c.globalAlpha=1;return}
+ if(S.beard===2){ellP(c,HX,236,15,14);c.fillStyle=hc;c.fill();
+  c.beginPath();c.moveTo(156,208);c.quadraticCurveTo(180,198,204,208);c.quadraticCurveTo(180,214,156,208);c.fillStyle=hc;c.fill();return}
+ c.beginPath();
+ for(let a=0;a<=Math.PI;a+=.05){const x=HX+(HRX+4)*Math.cos(a),y=HY+(HRY+6)*Math.sin(a);if(a===0)c.moveTo(x,y);else c.lineTo(x,y)}
+ c.lineTo(122,178);c.quadraticCurveTo(180,200,238,178);c.closePath();c.fillStyle=hc;c.fill();
+ c.beginPath();c.moveTo(154,207);c.quadraticCurveTo(180,196,206,207);c.quadraticCurveTo(180,213,154,207);c.fillStyle=shade(hc,.12);c.fill();
+}
+function drawCharacter(c,S){
+ const race=D.races[S.race],skin=(race.horns?D.riftSkins:D.skins)[S.skin],hc=D.hairColors[S.hairColor],
+  acc=D.accents[S.accent],out=D.outfits[S.outfit],eye=D.eyes[S.eye];
+ c.clearRect(0,0,W,H);
+ let g=c.createRadialGradient(180,200,10,180,230,260);g.addColorStop(0,acc+'55');g.addColorStop(1,'#0a0f22');
+ c.fillStyle=g;c.fillRect(0,0,W,H);
+ hairBack(c,S,hc);
+ c.fillStyle=shade(skin,-.18);c.fillRect(158,225,44,80);
+ c.beginPath();c.moveTo(34,520);c.lineTo(42,352);c.quadraticCurveTo(48,296,118,280);c.lineTo(160,268);c.lineTo(180,302);c.lineTo(200,268);
+ c.lineTo(242,280);c.quadraticCurveTo(312,296,318,352);c.lineTo(326,520);c.closePath();
+ g=c.createLinearGradient(0,270,0,520);g.addColorStop(0,shade(out,.12));g.addColorStop(1,shade(out,-.3));c.fillStyle=g;c.fill();
+ c.strokeStyle=acc;c.lineWidth=3;c.beginPath();c.moveTo(160,268);c.lineTo(180,302);c.lineTo(200,268);c.stroke();
+ c.lineWidth=2;c.globalAlpha=.7;c.beginPath();c.moveTo(70,330);c.lineTo(62,520);c.moveTo(290,330);c.lineTo(298,520);c.stroke();c.globalAlpha=1;
+ c.save();c.shadowColor=acc;c.shadowBlur=22;ellP(c,180,360,15,15);c.fillStyle=acc;c.fill();c.restore();
+ ellP(c,180,360,24,24);c.strokeStyle=acc;c.lineWidth=2;c.stroke();
+ c.fillStyle=acc;c.beginPath();
+ if(S.faction===0){c.moveTo(100,318);c.lineTo(122,350);c.lineTo(78,350)}
+ else if(S.faction===1){c.arc(100,336,16,0,6.3)}
+ else{c.moveTo(100,318);c.lineTo(116,336);c.lineTo(100,354);c.lineTo(84,336)}
+ c.closePath();c.globalAlpha=.9;c.fill();c.globalAlpha=1;
+ for(const s of[-1,1]){c.beginPath();
+  if(race.horns){c.moveTo(HX+s*(HRX-2),166);c.lineTo(HX+s*(HRX+34),136);c.lineTo(HX+s*(HRX-2),194)}
+  else c.ellipse(HX+s*(HRX+1),178,10,17,0,0,6.3);
+  c.fillStyle=shade(skin,-.06);c.fill();c.strokeStyle=shade(skin,-.3);c.lineWidth=1.5;c.stroke()}
+ g=c.createRadialGradient(165,150,10,180,172,95);g.addColorStop(0,shade(skin,.12));g.addColorStop(1,shade(skin,-.1));
+ ellP(c,HX,HY,HRX,HRY);c.fillStyle=g;c.fill();c.strokeStyle=shade(skin,-.35);c.lineWidth=2;c.stroke();
+ for(const s of[-1,1]){const ex=HX+s*30,ey=176;
+  if(race.horns){c.save();c.shadowColor=eye;c.shadowBlur=14;ellP(c,ex,ey,11,7.5);c.fillStyle=eye;c.fill();c.restore();ellP(c,ex,ey,3,6.5);c.fillStyle='#050505';c.fill()}
+  else{ellP(c,ex,ey,11,8);c.fillStyle='#f4f4f4';c.fill();ellP(c,ex,ey,6.5,6.5);c.fillStyle=eye;c.fill();ellP(c,ex,ey,3,3);c.fillStyle='#050505';c.fill();}
+  ellP(c,ex+2,ey-2,1.8,1.8);c.fillStyle='#fff';c.fill();
+  c.beginPath();c.ellipse(ex,ey,11,8,0,Math.PI,Math.PI*2);c.strokeStyle='#14100e';c.lineWidth=2.5;c.stroke();
+  c.beginPath();c.moveTo(ex-13,158);c.quadraticCurveTo(ex,150+s*0,ex+13,157);c.strokeStyle=shade(S.hair===0?'#2d1e16':hc,S.hair===0?0:-.1);c.lineWidth=4;c.lineCap='round';c.stroke()}
+ c.beginPath();c.moveTo(178,182);c.quadraticCurveTo(172,198,180,203);c.quadraticCurveTo(186,204,190,200);c.strokeStyle=shade(skin,-.35);c.lineWidth=2;c.stroke();
+ drawBeard(c,S,hc);
+ c.beginPath();c.moveTo(164,216);c.quadraticCurveTo(180,225,196,216);c.strokeStyle=shade(skin,-.55);c.lineWidth=3;c.lineCap='round';c.stroke();
+ if(race.horns){c.save();c.shadowColor=acc;c.shadowBlur=10;c.strokeStyle=acc;c.lineWidth=2;c.lineCap='round';
+  for(const s of[-1,1])for(let i=0;i<3;i++){c.beginPath();c.moveTo(HX+s*(24+i*6),194+i*3);c.lineTo(HX+s*(34+i*6),204+i*3);c.stroke()}c.restore()}
+ if(race.horns)drawHorns(c,S);
+ hairFront(c,S,hc,skin);
+ hairOver(c,S,hc);
+}
+
+const $=id=>document.getElementById(id);
+const cv=$('cv'),cx=cv.getContext('2d');
+const S={name:'',race:0,birth:5,skin:5,eye:0,hair:1,hairColor:0,beard:0,horn:0,hornColor:0,outfit:0,accent:0,
+ role:0,origin:0,faction:0,side:-1,alloc:[0,0,0,0,0],loadout:[]};
+const tabs=[['p-id','Identity'],['p-look','Look'],['p-hair','Hair & Horns'],['p-aether','Aether'],['p-role','Role & Stats'],['p-load','Loadout'],['p-rev','Review']];
+const sel=[]; // {btn,fn}
+function add(parent,tag,props={},kids){const e=document.createElement(tag);Object.assign(e,props);if(props.style)e.style.cssText=props.style;(kids||[]).forEach(k=>e.appendChild(k));parent.appendChild(e);return e}
+function h3(p,t){return add(p,'h3',{textContent:t})}
+function note(p,t){return add(p,'div',{className:'note',textContent:t||''})}
+function chips(p,list,key,w){const row=add(p,'div',{className:'row'});
+ list.forEach((o,i)=>{const b=add(row,'button',{textContent:typeof o==='string'?o:o.n});b.onclick=()=>{S[key]=i;update()};sel.push({b,f:()=>S[key]===i})});return row}
+function swatches(p,list,key,getCols){const row=add(p,'div',{className:'row'});const bs=[];
+ list.forEach((c,i)=>{const b=add(row,'button',{className:'sw'});b.onclick=()=>{S[key]=i;update()};sel.push({b,f:()=>S[key]===i});bs.push(b)});
+ bs.recolor=()=>bs.forEach((b,i)=>b.style.background=getCols()[i]);bs.recolor();return bs}
+const race=()=>D.races[S.race], role=()=>D.roles[S.role];
+const aether=()=>S.birth+race().ab+(role().b==='Aether'?1:0);
+const stat=i=>1+S.alloc[i]+(role().b===D.stats[i][0]?1:0);
+const cap=()=>12+4*aether(), recov=()=>20+6*aether()+race().rec;
+const cost=()=>S.loadout.reduce((a,i)=>a+D.triggers[i].c,0);
+const left=()=>D.points-S.alloc.reduce((a,b)=>a+b,0);
+const skins=()=>race().horns?D.riftSkins:D.skins;
+const hornEls=[];let skinBs,refs={};
+
+function build(){
+ const T=$('tabs');tabs.forEach(([id,l],i)=>{const b=add(T,'button',{textContent:l});b.onclick=()=>showTab(id);b.dataset.t=id});
+ let p=$('p-id');
+ h3(p,'Name');refs.name=add(p,'input',{type:'text',placeholder:'Enter name',maxLength:16});refs.name.oninput=()=>{S.name=refs.name.value;update()};
+ h3(p,'Race');chips(p,D.races,'race');refs.raceD=note(p);
+ h3(p,'Origin');chips(p,D.origins,'origin');refs.originD=note(p);
+ h3(p,'Faction');chips(p,D.factions,'faction');refs.facD=note(p);
+ p=$('p-look');
+ h3(p,'Skin tone');skinBs=swatches(p,D.skins,'skin',skins);
+ h3(p,'Eye color');swatches(p,D.eyes,'eye',()=>D.eyes);
+ h3(p,'Outfit color');swatches(p,D.outfits,'outfit',()=>D.outfits);
+ h3(p,'Trigger core color');swatches(p,D.accents,'accent',()=>D.accents);
+ p=$('p-hair');
+ h3(p,'Hairstyle');chips(p,D.hairStyles,'hair');
+ h3(p,'Hair color');swatches(p,D.hairColors,'hairColor',()=>D.hairColors);
+ h3(p,'Facial hair');chips(p,D.beards,'beard');
+ const hw=add(p,'div');hornEls.push(hw);
+ h3(hw,'Horn style (Riftborn)');chips(hw,D.hornStyles,'horn');
+ h3(hw,'Horn color');swatches(hw,D.hornColors,'hornColor',()=>D.hornColors);
+ p=$('p-aether');
+ h3(p,'Born Aether - pick your reserve');
+ const br=add(p,'div',{className:'row'});
+ for(let i=1;i<=D.birthMax;i++){const b=add(br,'button',{textContent:i,style:'width:44px'});b.onclick=()=>{S.birth=i;update()};sel.push({b,f:()=>S.birth===i})}
+ refs.bInfo=note(p);
+ note(p,'Higher Aether gives a bigger load capacity and sturdier shields, but a slower recovery after your combat body breaks. Aether 7+ unlocks a side-effect.');
+ refs.bar=add(add(p,'div',{className:'bar'}),'div');
+ h3(p,'Side-effect');chips(p,[{n:'None'}].concat(D.sides),'sideI');refs.sideD=note(p);
+ p=$('p-role');
+ h3(p,'Role');chips(p,D.roles,'role');refs.roleD=note(p);
+ h3(p,'Parameters');refs.pts=note(p);refs.stat=[];
+ D.stats.forEach((s,i)=>{const r=add(p,'div',{className:'stat'});add(r,'b',{textContent:s[0]});
+  const m=add(r,'button',{textContent:'-'});const v=add(r,'span',{className:'v'});const pl=add(r,'button',{textContent:'+'});add(r,'span',{className:'note',textContent:s[1]});
+  m.onclick=()=>{if(S.alloc[i]>0){S.alloc[i]--;update()}};pl.onclick=()=>{if(left()>0&&S.alloc[i]<D.maxStat){S.alloc[i]++;update()}};refs.stat.push(v)});
+ p=$('p-load');
+ h3(p,'Trigger loadout (first 4 = main, last 4 = sub)');
+ note(p,'Every agent also carries Recall (auto-escape when your body breaks), Pulse Radar and the Aether Body for free, outside your 8 slots.');
+ refs.cap=note(p);refs.slots=note(p);
+ const lr=add(p,'div',{className:'row'});
+ D.triggers.forEach((t,i)=>{const b=add(lr,'button',{textContent:`${t.n} [${t.t}] ${t.c}`});
+  b.onclick=()=>{const at=S.loadout.indexOf(i);if(at>=0)S.loadout.splice(at,1);else if(S.loadout.length<D.slots&&cost()+t.c<=cap())S.loadout.push(i);refs.tD.textContent=`${t.n}: ${t.d}`;update()};
+  sel.push({b,f:()=>S.loadout.includes(i)})});
+ refs.tD=note(p);
+ refs.rev=add($('p-rev'),'div',{className:'sheet'});
+ const go=add($('p-rev'),'button',{className:'go',textContent:'ENLIST'});go.onclick=enlist;refs.err=note($('p-rev'));
+}
+function showTab(id){document.querySelectorAll('.panel').forEach(e=>e.classList.toggle('act',e.id===id));
+ document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('act',b.dataset.t===id))}
+
+Object.defineProperty(S,'sideI',{enumerable:false,get(){return S.side+1},set(v){S.side=v-1}});
+
+function update(){
+ if(aether()<D.sideMin)S.side=-1;
+ while(cost()>cap())S.loadout.pop();
+ skinBs.recolor();
+ hornEls.forEach(e=>e.style.display=race().horns?'block':'none');
+ sel.forEach(o=>o.b.classList.toggle('on',!!o.f()));
+ refs.raceD.textContent=race().d;refs.originD.textContent=D.origins[S.origin].d;refs.facD.textContent=D.factions[S.faction].d;
+ refs.bInfo.textContent=`Final Aether ${aether()} (born ${S.birth}${race().ab?` + race ${race().ab}`:''}${role().b==='Aether'?' + role 1':''}). Recovery about ${recov()} seconds. Load capacity ${cap()}.`;
+ refs.bar.style.width=Math.min(100,aether()/14*100)+'%';
+ refs.sideD.textContent=aether()<D.sideMin?'Locked: reach Aether 7 to unlock.':(S.side>=0?D.sides[S.side].d:'Unlocked. Choose one or stay without.');
+ refs.roleD.textContent=`${role().r} range. ${role().d}`;
+ refs.pts.textContent='Points left: '+left();
+ refs.stat.forEach((v,i)=>v.textContent=stat(i));
+ refs.cap.textContent=`Load capacity: ${cost()} / ${cap()}`;
+ refs.slots.textContent=Array.from({length:D.slots},(_,n)=>`${n<4?'M':'S'}${n+1}: ${S.loadout[n]!==undefined?D.triggers[S.loadout[n]].n:'-'}`).join('   ');
+ $('sum').textContent=`${S.name||'???'} - ${race().n} ${role().n} - ${D.factions[S.faction].n} - Rank Cadet`;
+ refs.rev.innerHTML=`<b>${S.name||'???'}</b> the ${race().n} ${role().n}<br>Origin: ${D.origins[S.origin].n}<br>Faction: ${D.factions[S.faction].n}<br>
+ Aether: <b>${aether()}</b> | Recovery ~${recov()}s | Capacity ${cap()}<br>${D.stats.map((s,i)=>`${s[0]} ${stat(i)}`).join(' | ')}<br>
+ Side-effect: ${S.side>=0?D.sides[S.side].n:'None'}<br>Loadout: ${S.loadout.map(i=>D.triggers[i].n).join(', ')||'none'}<br>Hair: ${D.hairStyles[S.hair]}${S.beard?', '+D.beards[S.beard]:''}${race().horns?' | Horns: '+D.hornStyles[S.horn]:''}`;
+ drawCharacter(cx,S);
+}
+function pick(n){return Math.floor(Math.random()*n)}
+$('rand').onclick=()=>{S.race=pick(2);S.birth=1+pick(D.birthMax);S.skin=pick(8);S.eye=pick(6);S.hair=pick(D.hairStyles.length);
+ S.hairColor=pick(9);S.beard=pick(4);S.horn=pick(7);S.hornColor=pick(6);S.outfit=pick(6);S.accent=pick(6);S.role=pick(6);S.origin=pick(4);S.faction=pick(3);
+ S.alloc=[0,0,0,0,0];for(let i=0;i<D.points;i++){const k=pick(5);if(S.alloc[k]<D.maxStat)S.alloc[k]++}
+ S.loadout=[];D.triggers.map((_,i)=>i).sort(()=>Math.random()-.5).forEach(i=>{if(S.loadout.length<D.slots&&cost()+D.triggers[i].c<=cap())S.loadout.push(i)});
+ S.side=aether()>=D.sideMin?pick(4)-1:-1;update()};
+$('png').onclick=()=>{const a=document.createElement('a');a.download=(S.name||'agent')+'.png';a.href=cv.toDataURL('image/png');a.click()};
+const KEY='vanguard_watch_chars_v1';
+$('save').onclick=()=>{const all=JSON.parse(localStorage.getItem(KEY)||'{}');all[$('slot').value]=JSON.parse(JSON.stringify(S));localStorage.setItem(KEY,JSON.stringify(all));$('sum').textContent='Saved to slot '+$('slot').value};
+$('load').onclick=()=>{const all=JSON.parse(localStorage.getItem(KEY)||'{}'),d=all[$('slot').value];if(!d){$('sum').textContent='Slot is empty';return}
+ Object.assign(S,d);delete S.sideI;refs.name.value=S.name;update()};
+
+let lines=[],li=0,typing=false,timer=null;
+function storyLines(){const o=D.origins[S.origin],a=aether(),L=['Vanguard Watch Headquarters. The alarms have not stopped for three days.',o.s];
+ if(race().horns)L.push('You are Riftborn. The horns mark you as someone who came through a Gate, and the scanners can barely measure your reserve.');
+ L.push(D.factions[S.faction].s,`Commander Hale looks up from the map table. "So you're ${S.name}. A ${role().n}, I hear."`,
+  `Your reserve reads Aether ${a}. After a broken body, expect about ${recov()} seconds to recover.`,
+  `Your rank is Cadet. Earn 3,000 drill points with ${D.triggers[S.loadout[0]].n} to be promoted to Regular and form a squad.`);
+ if(S.side>=0)L.push(`The medic frowns at your readings. "That reserve is rare. You carry a side-effect: ${D.sides[S.side].n}."`);
+ L.push('"Gates are opening faster than we can close them. Report to the east district."','Chapter 1: The Eastern Breach begins. (More chapters, squads and combat come next.)');return L}
+function showLine(){clearInterval(timer);if(li>=lines.length){$('story').classList.remove('show');return}
+ const t=lines[li],el=$('stext');el.textContent='';let i=0;typing=true;
+ timer=setInterval(()=>{el.textContent=t.slice(0,++i);if(i>=t.length){clearInterval(timer);typing=false}},22)}
+function enlist(){if(S.name.trim().length<2){refs.err.textContent='Give your character a name (2+ letters).';showTab('p-id');return}
+ if(!S.loadout.length){refs.err.textContent='Pick at least one trigger.';showTab('p-load');return}
+ refs.err.textContent='';drawCharacter($('scv').getContext('2d'),S);lines=storyLines();li=0;$('story').classList.add('show');showLine()}
+$('snext').onclick=()=>{if(typing){clearInterval(timer);$('stext').textContent=lines[li];typing=false}else{li++;showLine()}};
+$('sback').onclick=()=>{clearInterval(timer);$('story').classList.remove('show')};
+build();showTab('p-id');update();
+</script></body></html>
